@@ -4,10 +4,11 @@
 [![JavaScript](https://img.shields.io/badge/Logic-JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
 [![Google Sheets](https://img.shields.io/badge/Storage-Google%20Sheets-34A853?style=flat-square&logo=googlesheets&logoColor=white)](https://workspace.google.com/products/sheets/)
 [![Groq](https://img.shields.io/badge/LLM-Groq-F55036?style=flat-square)](https://groq.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 
-An automated price-tracking and alerting pipeline built with **n8n**, **JavaScript**, **Apify**, **Google Sheets**, **Groq (`AI Agent`)**, **Telegram**, and **Gmail**.
+An automated price-monitoring and alerting pipeline built with **n8n**, **JavaScript**, **Apify**, **Google Sheets**, **Groq (`AI Agent`)**, **Telegram**, and **Gmail**.
 
-Designed for **resellers, competitor/e-commerce monitoring, procurement teams, and market analysts**, it reads tracked Amazon links from Google Sheets, fetches current pricing via Apify, deduplicates same-day entries per ASIN, evaluates price movements and milestones, and dispatches alerts over **Telegram** and **Gmail** when thresholds are crossed.
+Designed for **resellers, competitor/e-commerce monitoring, procurement teams, and market analysts**, it reads tracked Amazon product links from Google Sheets, fetches current pricing via Apify, deduplicates same-day entries per ASIN, evaluates price movements and milestones, and dispatches alerts over **Telegram** and **Gmail** when thresholds are crossed.
 
 ---
 
@@ -29,7 +30,7 @@ Designed for **resellers, competitor/e-commerce monitoring, procurement teams, a
 2. **Read Links (`Google Sheets`):** Reads product rows (`Link`, plus optional `Active`, `Target_Price`, `Min_Drop_Percent`) from the `Data` sheet.
 3. **Aggregate & Convert Links to JSON:** Aggregates links and formats them into `{ "categoryOrProductUrls": [{ "url": "..." }] }`.
 4. **HTTP Request (`Apify`) & `convert Json`:** Queries the Apify actor endpoint and maps normalized fields (`title`, `asin`, `price`, `date`).
-5. **Update Data (`Google Sheets`):** Appends new pricing records to the `Tracker` sheet (`Price_History` can also be maintained as a long-term archive).
+5. **Update Data (`Google Sheets`):** Appends new pricing records (`Link`, `Asin`, `Title`, `Price`, `Date`) to the `Tracker` sheet (`Price_History` can also be maintained as a long-term archive).
 6. **Get Data From Tracker (`Google Sheets`):** Loads historical records from `Tracker`.
 7. **Compare Prices (`Code` / JavaScript):** Deduplicates per `ASIN` + `Date`, applies optional per-ASIN rules (`Active`, `Target_Price`, `Min_Drop_Percent`), and calculates price analytics.
 8. **If (`shouldAlert == true`):** Splits into two branches:
@@ -58,4 +59,23 @@ Designed for **resellers, competitor/e-commerce monitoring, procurement teams, a
 | :--- | :--- | :--- |
 | `yesterdayPrice` / `todayPrice` | Previous vs. latest price for the ASIN | `4200` / `3900` |
 | `difference` / `percentChange` | Price delta and rounded percentage change | `-300` / `-7.14` |
-| `trend` | Movement status | `FIRST_RUN`, `DROP`, `SPIKE`, `UNCHANG
+| `trend` | Movement status | `FIRST_RUN`, `DROP`, `SPIKE`, `UNCHANGED` |
+| `priceChanged` | `true` when `difference !== 0` | `true` |
+| `lowestPriceEver` / `highestPriceEver` | Min and max price across tracked history | `3900` / `4200` |
+| `isLowestEver` | `true` if current price beats prior history lows | `true` |
+| `targetPrice` / `hitTarget` | Target threshold and `todayPrice <= targetPrice` | `3500` / `false` |
+| `shouldAlert` | `significantDrop \|\| hitTarget \|\| isLowestEver` | `true` |
+
+---
+
+## Setup & Sanitization Notes
+
+1. **Sanitize Before Publishing:** Never commit real API tokens (such as Apify keys in query URLs), personal Telegram chat IDs, email addresses, or private sheet IDs to a public repository. Replace them with placeholders (`YOUR_APIFY_API_TOKEN`, `YOUR_TELEGRAM_CHAT_ID`, `YOUR_GOOGLE_SHEET_ID`, etc.).
+2. **Import into n8n:** Import the sanitized workflow JSON and connect your own credentials for **Google Sheets**, **Groq**, **Telegram**, and **Gmail**.
+3. **Schedule & Activate:** Swap the manual trigger for a **Schedule Trigger** when ready for automated runs, and toggle the workflow **Active**.
+
+---
+
+## Lessons Learned & Hardening
+
+- **Secret Hygiene:** Exported n8n workflows can embed API
