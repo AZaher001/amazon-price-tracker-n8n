@@ -5,7 +5,10 @@
       "parameters": {},
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [0, 0],
+      "position": [
+        0,
+        0
+      ],
       "id": "manual-trigger",
       "name": "When clicking ‘Execute workflow’"
     },
@@ -22,7 +25,10 @@
       },
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
-      "position": [448, 0],
+      "position": [
+        448,
+        0
+      ],
       "id": "aggregate-links",
       "name": "Aggregate"
     },
@@ -37,7 +43,10 @@
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [896, 0],
+      "position": [
+        896,
+        0
+      ],
       "id": "apify-http-request",
       "name": "HTTP Request",
       "retryOnFail": true
@@ -48,7 +57,7 @@
           "__rl": true,
           "value": "YOUR_GOOGLE_SHEET_ID",
           "mode": "id",
-          "cachedResultName": "Scrapping"
+          "cachedResultName": "Scraping"
         },
         "sheetName": {
           "__rl": true,
@@ -60,7 +69,10 @@
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [224, 0],
+      "position": [
+        224,
+        0
+      ],
       "id": "read-links",
       "name": "Read Links",
       "retryOnFail": true,
@@ -78,7 +90,7 @@
           "__rl": true,
           "value": "YOUR_GOOGLE_SHEET_ID",
           "mode": "id",
-          "cachedResultName": "Scrapping"
+          "cachedResultName": "Scraping"
         },
         "sheetName": {
           "__rl": true,
@@ -89,7 +101,7 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "Link": "={{ $('Read Links').item.json.Link }}",
+            "Link": "={{ $('HTTP Request').item.json.url }}",
             "Title": "={{ $json.title }}",
             "Asin": "={{ $json.asin }}",
             "Date": "={{ $json.date }}",
@@ -155,7 +167,10 @@
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [1344, 0],
+      "position": [
+        1344,
+        0
+      ],
       "id": "update-data",
       "name": "Update Data",
       "retryOnFail": true,
@@ -172,7 +187,10 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1792, 0],
+      "position": [
+        1792,
+        0
+      ],
       "id": "compare-prices",
       "name": "compare prices"
     },
@@ -203,7 +221,10 @@
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [2080, 0],
+      "position": [
+        2080,
+        0
+      ],
       "id": "if-should-alert",
       "name": "If"
     },
@@ -212,12 +233,15 @@
         "promptType": "define",
         "text": "={{ $json.message }}",
         "options": {
-          "systemMessage": "You are an AI automated alert assistant. Your job is to format incoming Amazon price alerts and send them to the user via email.\n\nStep 1: Read the incoming text summary of the price changes.\nStep 2: Convert that information into a clean, modern, and responsive HTML email template.\n- Design requirements: Use inline CSS. Use a light gray background (#f4f4f5) for the body and a white background for the main content card.\n- Include the ASIN (linked to https://www.amazon.com/dp/{ASIN}).\n- Display \"Yesterday's Price\" and \"Today's Price\".\n- Highlight the price change clearly: If the price INCREASED, color the text red (#ef4444). If the price DECREASED, color it green (#22c55e).\n\nStep 3: You MUST use your connected Gmail tool to send the email.\n- Use the HTML code you generated in Step 2 as the email's message/body.\n- Set the email Subject to: \"🚨 Amazon Price Alert - Changes Detected\"\n- Ensure you actually execute the tool call to complete your task."
+          "systemMessage": "You are an AI automated alert assistant. Your job is to format incoming Amazon price alerts and send them to the user via email.\n\nStep 1: Read the incoming text summary of the price changes.\nStep 2: Convert that information into a clean, modern, and responsive HTML email template.\n- Design requirements: Use inline CSS. Use a light gray background (#f4f4f5) for the body and a white background for the main content card. \n- Include the ASIN (linked to https://www.amazon.com/dp/{ASIN}).\n- Display \"Yesterday's Price\" and \"Today's Price\".\n- Highlight the price change clearly: If the price INCREASED, color the text red (#ef4444). If the price DECREASED, color it green (#22c55e).\n\nStep 3: You MUST use your connected Gmail tool to send the email. \n- Use the HTML code you generated in Step 2 as the email's message/body.\n- Set the email Subject to: \"🚨 Amazon Price Alert - Changes Detected\"\n- Ensure you actually execute the tool call to complete your task."
         }
       },
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
-      "position": [2704, -16],
+      "position": [
+        2704,
+        -16
+      ],
       "id": "ai-agent",
       "name": "AI Agent"
     },
@@ -228,7 +252,10 @@
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
       "typeVersion": 1,
-      "position": [2704, 192],
+      "position": [
+        2704,
+        192
+      ],
       "id": "groq-chat-model",
       "name": "Groq Chat Model",
       "credentials": {
@@ -247,7 +274,10 @@
       },
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
-      "position": [3008, -16],
+      "position": [
+        3008,
+        -16
+      ],
       "id": "send-email",
       "name": "Send a message",
       "credentials": {
@@ -263,7 +293,7 @@
           "__rl": true,
           "value": "YOUR_GOOGLE_SHEET_ID",
           "mode": "id",
-          "cachedResultName": "Scrapping"
+          "cachedResultName": "Scraping"
         },
         "sheetName": {
           "__rl": true,
@@ -275,7 +305,10 @@
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [1568, 0],
+      "position": [
+        1568,
+        0
+      ],
       "id": "get-tracker-data",
       "name": "Get Data From Tracker",
       "retryOnFail": true,
@@ -292,7 +325,10 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1120, 0],
+      "position": [
+        1120,
+        0
+      ],
       "id": "convert-json",
       "name": "convert Json"
     },
@@ -302,7 +338,10 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2544, -16],
+      "position": [
+        2448,
+        -16
+      ],
       "id": "price-message-email",
       "name": "Price message Email"
     },
@@ -312,7 +351,10 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [672, 0],
+      "position": [
+        672,
+        0
+      ],
       "id": "convert-links-to-json",
       "name": "Convert Links to Json"
     },
@@ -320,7 +362,10 @@
       "parameters": {},
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
-      "position": [0, 320],
+      "position": [
+        0,
+        320
+      ],
       "id": "error-trigger",
       "name": "Error Trigger"
     },
@@ -334,7 +379,10 @@
       },
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [272, 320],
+      "position": [
+        272,
+        320
+      ],
       "id": "error-message",
       "name": "Error Message",
       "credentials": {
@@ -354,7 +402,10 @@
       },
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [2368, -208],
+      "position": [
+        2368,
+        -208
+      ],
       "id": "price-alert",
       "name": "Price Alert",
       "credentials": {
