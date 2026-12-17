@@ -1,0 +1,543 @@
+{
+  "name": "Amazon Competitor Price Tracker Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "id": "manual-trigger",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "Link"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [448, 0],
+      "id": "aggregate-links",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/junglee~amazon-crawler/run-sync-get-dataset-items?token=YOUR_APIFY_API_TOKEN",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [896, 0],
+      "id": "apify-http-request",
+      "name": "HTTP Request",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Scrapping"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Data"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [224, 0],
+      "id": "read-links",
+      "name": "Read Links",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Scrapping"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_TRACKER_GID",
+          "mode": "list",
+          "cachedResultName": "Tracker"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Link": "={{ $('Read Links').item.json.Link }}",
+            "Title": "={{ $json.title }}",
+            "Asin": "={{ $json.asin }}",
+            "Date": "={{ $json.date }}",
+            "Price": "={{ $json.price }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Link",
+              "displayName": "Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Asin",
+              "displayName": "Asin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Price",
+              "displayName": "Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1344, 0],
+      "id": "update-data",
+      "name": "Update Data",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Read all rows from the Tracker sheet\nconst trackerRows = $('Get Data From Tracker').all();\n\n// Optional settings per ASIN from Read Links (Active, Target_Price, Min_Drop_Percent)\nconst metaByAsin = {};\ntry {\n  const linkRows = $('Read Links').all();\n  for (const r of linkRows) {\n    const rawLink = String(r.json.Link || '');\n    const match = rawLink.match(/\\/dp\\/([A-Z0-9]{10})/i);\n    const asin = match\n      ? match[1].toUpperCase()\n      : String(r.json.Asin || '').trim().toUpperCase();\n\n    if (!asin) continue;\n\n    const activeRaw = r.json.Active;\n    const isActive =\n      activeRaw === undefined ||\n      activeRaw === '' ||\n      activeRaw === true ||\n      String(activeRaw).trim().toUpperCase() === 'TRUE';\n\n    const targetRaw = r.json.Target_Price;\n    const targetPrice =\n      targetRaw !== undefined && targetRaw !== '' && !isNaN(Number(targetRaw))\n        ? Number(targetRaw)\n        : null;\n\n    const dropRaw = r.json.Min_Drop_Percent;\n    const minDropPercent =\n      dropRaw !== undefined && dropRaw !== '' && !isNaN(Number(dropRaw))\n        ? Math.abs(Number(dropRaw))\n        : 5;\n\n    metaByAsin[asin] = { isActive, targetPrice, minDropPercent };\n  }\n} catch (e) {\n  // Continue normally if Read Links isn't available or optional columns aren't there\n}\n\n// Group rows by ASIN in chronological order and deduplicate same-day entries per ASIN\nconst rowsByAsin = {};\nconst seenAsinDate = new Set();\n\nfor (const row of trackerRows) {\n  const asin = String(row.json.Asin || '').trim().toUpperCase();\n  const price = Number(row.json.Price);\n  const date = String(row.json.Date || '').trim();\n  if (!asin || isNaN(price)) continue;\n\n  // Deduplicate if the same ASIN already has a row on the same Date\n  const dedupeKey = `${asin}__${date}`;\n  if (date && seenAsinDate.has(dedupeKey)) {\n    continue;\n  }\n  if (date) {\n    seenAsinDate.add(dedupeKey);\n  }\n\n  if (!rowsByAsin[asin]) {\n    rowsByAsin[asin] = [];\n  }\n\n  rowsByAsin[asin].push({\n    asin,\n    title: row.json.Title || '',\n    link: row.json.Link || `https://www.amazon.eg/dp/${asin}`,\n    price,\n    date\n  });\n}\n\nconst results = [];\n\nfor (const asin of Object.keys(rowsByAsin)) {\n  const history = rowsByAsin[asin];\n  const latest = history[history.length - 1];\n  const previous = history.length >= 2 ? history[history.length - 2] : null;\n\n  const meta = metaByAsin[asin] || {\n    isActive: true,\n    targetPrice: null,\n    minDropPercent: 5\n  };\n\n  if (!meta.isActive) continue;\n\n  const allPrices = history.map((h) => h.price);\n  const lowestPriceEver = Math.min(...allPrices);\n  const highestPriceEver = Math.max(...allPrices);\n  const priorHistory = history.length >= 2 ? history.slice(0, -1) : [];\n  const prevLowest = priorHistory.length\n    ? Math.min(...priorHistory.map((h) => h.price))\n    : latest.price;\n\n  const hitTarget =\n    meta.targetPrice !== null && latest.price <= meta.targetPrice;\n\n  if (!previous) {\n    results.push({\n      json: {\n        asin: latest.asin,\n        title: latest.title,\n        link: latest.link,\n        yesterdayPrice: null,\n        todayPrice: latest.price,\n        difference: 0,\n        percentChange: 0,\n        trend: 'FIRST_RUN',\n        priceChanged: false,\n        isLowestEver: true,\n        lowestPriceEver,\n        highestPriceEver,\n        targetPrice: meta.targetPrice,\n        hitTarget,\n        shouldAlert: false,\n        date: latest.date\n      }\n    });\n    continue;\n  }\n\n  const difference = latest.price - previous.price;\n  const percentChange =\n    previous.price !== 0\n      ? Number(((difference / previous.price) * 100).toFixed(2))\n      : 0;\n\n  let trend = 'UNCHANGED';\n  if (difference < 0) trend = 'DROP';\n  else if (difference > 0) trend = 'SPIKE';\n\n  const priceChanged = difference !== 0;\n  const isLowestEver = latest.price < prevLowest;\n  const significantDrop =\n    trend === 'DROP' && Math.abs(percentChange) >= meta.minDropPercent;\n\n  const shouldAlert = significantDrop || hitTarget || isLowestEver;\n\n  results.push({\n    json: {\n      asin: latest.asin,\n      title: latest.title,\n      link: latest.link,\n      yesterdayPrice: previous.price,\n      todayPrice: latest.price,\n      difference,\n      percentChange,\n      trend,\n      priceChanged,\n      isLowestEver,\n      lowestPriceEver,\n      highestPriceEver,\n      targetPrice: meta.targetPrice,\n      hitTarget,\n      shouldAlert,\n      date: latest.date\n    }\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1792, 0],
+      "id": "compare-prices",
+      "name": "compare prices"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "should-alert-condition",
+              "leftValue": "={{ $json.shouldAlert }}",
+              "rightValue": "={{ $json.todayPrice }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [2080, 0],
+      "id": "if-should-alert",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "options": {
+          "systemMessage": "You are an AI automated alert assistant. Your job is to format incoming Amazon price alerts and send them to the user via email.\n\nStep 1: Read the incoming text summary of the price changes.\nStep 2: Convert that information into a clean, modern, and responsive HTML email template.\n- Design requirements: Use inline CSS. Use a light gray background (#f4f4f5) for the body and a white background for the main content card.\n- Include the ASIN (linked to https://www.amazon.com/dp/{ASIN}).\n- Display \"Yesterday's Price\" and \"Today's Price\".\n- Highlight the price change clearly: If the price INCREASED, color the text red (#ef4444). If the price DECREASED, color it green (#22c55e).\n\nStep 3: You MUST use your connected Gmail tool to send the email.\n- Use the HTML code you generated in Step 2 as the email's message/body.\n- Set the email Subject to: \"🚨 Amazon Price Alert - Changes Detected\"\n- Ensure you actually execute the tool call to complete your task."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [2704, -16],
+      "id": "ai-agent",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [2704, 192],
+      "id": "groq-chat-model",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "YOUR_GROQ_CREDENTIAL_ID",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@example.com",
+        "subject": "🚨 Amazon Price Alert - Price Change Detected",
+        "message": "=<div style=\"font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px; color: #111827; background-color: #ffffff;\">   <h2 style=\"margin: 0 0 16px; font-size: 20px; color: #131921; border-bottom: 2px solid #ff9900; padding-bottom: 10px;\">     🚨 Amazon Price Alert   </h2>    <p style=\"margin: 0 0 8px; font-size: 16px; font-weight: bold; line-height: 1.4;\">     {{ $('compare prices').item.json.title }}   </p>    <p style=\"margin: 0 0 16px; font-size: 13px; color: #6b7280;\">     ASIN: <strong style=\"color: #111827;\">{{ $('compare prices').item.json.asin }}</strong>   </p>    <table width=\"100%\" cellpadding=\"10\" cellspacing=\"0\" style=\"background-color: #f9fafb; border-radius: 6px; margin-bottom: 18px; border: 1px solid #e5e7eb;\">     <tr>       <td style=\"text-align: center; border-right: 1px solid #e5e7eb;\">         <div style=\"font-size: 11px; color: #6b7280; text-transform: uppercase;\">Previous Price</div>         <div style=\"font-size: 15px; color: #6b7280; text-decoration: line-through; margin-top: 4px;\">           {{ $('compare prices').item.json.yesterdayPrice }}         </div>       </td>       <td style=\"text-align: center; border-right: 1px solid #e5e7eb;\">         <div style=\"font-size: 11px; color: #6b7280; text-transform: uppercase;\">Current Price</div>         <div style=\"font-size: 17px; font-weight: bold; color: #111827; margin-top: 4px;\">           {{ $('compare prices').item.json.todayPrice }}         </div>       </td>     </tr>   </table> </div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [3008, -16],
+      "id": "send-email",
+      "name": "Send a message",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Scrapping"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_TRACKER_GID",
+          "mode": "list",
+          "cachedResultName": "Tracker"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1568, 0],
+      "id": "get-tracker-data",
+      "name": "Get Data From Tracker",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const products = $input.all();\nconst today = new Date().toISOString().split('T')[0];\n\nreturn products.map(item => ({\n  json: {\n    title: item.json.title,\n    asin: item.json.asin,\n    price: item.json.price?.value ?? null,\n    date: today\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 0],
+      "id": "convert-json",
+      "name": "convert Json"
+    },
+    {
+      "parameters": {
+        "jsCode": "const changes = $input.all().filter(item => item.json.priceChanged === true);\n\nif (changes.length === 0) {\n  return [];\n}\n\nconst sheetItems = $('Get Data From Tracker').all();\n\nlet message = '🚨 *Amazon Price Alert*\\n\\n';\n\nfor (const item of changes) {\n  const { asin, title, yesterdayPrice, todayPrice, difference } = item.json;\n  const direction = difference > 0 ? '📈 INCREASED' : '📉 DECREASED';\n  const emoji = difference > 0 ? '🔴' : '🟢';\n\n  const matchedSheet = sheetItems.find(s =>\n    String(s.json.Asin || '').trim().toUpperCase() === String(asin || '').trim().toUpperCase()\n  );\n  const link = asin && asin !== 'N/A'\n    ? `https://www.amazon.eg/dp/${asin}`\n    : (matchedSheet?.json?.Link || '');\n\n  message += `${emoji} *${title || asin}*\\n`;\n  message += `   ASIN: ${asin}\\n`;\n  message += `   Previous: ${yesterdayPrice} EGP\\n`;\n  message += `   Current: ${todayPrice} EGP\\n`;\n  message += `   ${direction} by ${Math.abs(difference)} EGP\\n`;\n  if (link) {\n    message += `   🔗 ${link}\\n`;\n  }\n  message += `\\n`;\n}\n\nmessage += `_${changes.length} price change(s) detected_`;\n\nreturn [{\n  json: {\n    message\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2544, -16],
+      "id": "price-message-email",
+      "name": "Price message Email"
+    },
+    {
+      "parameters": {
+        "jsCode": "const urls = $input.first().json.Link || [];\n\nreturn [\n  {\n    json: {\n      categoryOrProductUrls: urls.map(url => ({\n        url: url\n      }))\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [672, 0],
+      "id": "convert-links-to-json",
+      "name": "Convert Links to Json"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [0, 320],
+      "id": "error-trigger",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=🚨 *Workflow Error Alert*\n\n*Workflow:* Amazon Competitor Price Tracker Workflow\n*Failed Node:* {{ $json.execution.lastNodeExecuted }}\n*Error:* {{ $json.execution.error.message }}\n*Execution ID:* {{ $json.execution.id }}\n*Time:* {{ $now.toFormat('yyyy-MM-dd HH:mm:ss') }}\n\nPlease check the execution logs in n8n to resolve the issue.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [272, 320],
+      "id": "error-message",
+      "name": "Error Message",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=🔔 *Amazon Price Alert*\n*Product:* {{ $json.title }}\n*ASIN:* `{{ $json.asin }}`\n*Previous:* {{ $json.yesterdayPrice }} → *Now:* {{ $json.todayPrice }}\n*Change:* {{ $json.difference }} ({{ $json.percentChange }}%)\n*Trend:* {{ $json.trend }} | *Lowest Ever:* {{ $json.isLowestEver }} | *Hit Target:* {{ $json.hitTarget }}\n[View on Amazon]({{ $json.link }})",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [2368, -208],
+      "id": "price-alert",
+      "name": "Price Alert",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Read Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Convert Links to Json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "convert Json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Links": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Data": {
+      "main": [
+        [
+          {
+            "node": "Get Data From Tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "compare prices": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Price Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Price message Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Data From Tracker": {
+      "main": [
+        [
+          {
+            "node": "compare prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "convert Json": {
+      "main": [
+        [
+          {
+            "node": "Update Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price message Email": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert Links to Json": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Error Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Alert": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}
